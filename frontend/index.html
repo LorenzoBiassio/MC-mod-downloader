@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Mod Downloader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for a better look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1F2937; /* gray-800 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4B5563; /* gray-600 */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6B7280; /* gray-500 */
+        }
+        /* Custom checkbox style */
+        .custom-checkbox:checked {
+            background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z'/%3e%3c/svg%3e");
+            border-color: #3b82f6;
+            background-color: #3b82f6;
+        }
+        /* Styling for details/summary accordion */
+        details > summary {
+            cursor: pointer;
+            list-style: none;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details[open] > summary .arrow {
+            transform: rotate(90deg);
+        }
+        .arrow {
+            transition: transform 0.2s;
+        }
+        /* File upload area styling */
+        .file-drop-area {
+            border: 2px dashed #4B5563;
+            transition: border-color 0.3s, background-color 0.3s;
+        }
+        .file-drop-area.dragover {
+            border-color: #3b82f6;
+            background-color: #374151;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-blue-400">Minecraft Asset Downloader</h1>
+            <p class="text-gray-400 mt-2">Create a new modpack or update an existing one.</p>
+        </header>
+
+        <!-- Mode Selector -->
+        <div class="mb-8 bg-gray-800 p-2 rounded-lg max-w-md mx-auto">
+            <div class="flex justify-center space-x-2" id="mode-selector">
+                <button data-mode="create" class="mode-btn bg-blue-600 text-white px-6 py-2 rounded-md font-semibold">Create New</button>
+                <button data-mode="update" class="mode-btn bg-gray-700 text-gray-300 px-6 py-2 rounded-md font-semibold">Update Existing</button>
+            </div>
+        </div>
+
+        <!-- Main Configuration -->
+        <div class="bg-gray-800 p-6 rounded-lg shadow-lg mb-8">
+            <h2 class="text-2xl font-semibold mb-4 border-b border-gray-700 pb-2">Configuration</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="game-version" class="block text-sm font-medium text-gray-300 mb-1">Target Minecraft Version</label>
+                    <input type="text" id="game-version" value="1.20.1" class="w-full bg-gray-700 border border-gray-600 rounded-md px-3 py-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label for="loader" class="block text-sm font-medium text-gray-300 mb-1">Mod Loader</label>
+                    <select id="loader" class="w-full bg-gray-700 border border-gray-600 rounded-md px-3 py-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="fabric">Fabric</option>
+                        <option value="forge">Forge</option>
+                        <option value="quilt">Quilt</option>
+                        <option value="neoforge">NeoForge</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Create Mode UI -->
+        <div id="create-mode-ui" class="space-y-4 mb-8">
+            <!-- Asset Categories will be injected here -->
+        </div>
+
+        <!-- Update Mode UI -->
+        <div id="update-mode-ui" class="hidden mb-8">
+            <div class="bg-gray-800 p-6 rounded-lg shadow-lg">
+                <div id="file-drop-container">
+                    <h3 class="text-xl font-semibold mb-4 text-center">1. Upload Modpack</h3>
+                    <div class="file-drop-area rounded-lg p-8 text-center cursor-pointer" id="file-drop-area">
+                        <input type="file" id="file-upload" class="hidden" accept=".zip">
+                        <p class="text-gray-400">Drag & drop your modpack `.zip` file here</p>
+                        <p class="text-gray-500 text-sm my-2">or</p>
+                        <button id="browse-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded">
+                            Browse Files
+                        </button>
+                    </div>
+                </div>
+                <div id="update-review-container" class="hidden">
+                     <h3 class="text-xl font-semibold mb-4 text-center">2. Confirm Projects</h3>
+                     <p class="text-center text-gray-400 mb-4">The app found these projects. Correct any that are wrong before updating.</p>
+                     <div id="review-list" class="space-y-2 max-h-96 overflow-y-auto pr-2">
+                         <!-- Review items will be injected here -->
+                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Button & Progress Bar -->
+        <div class="bg-gray-800 p-6 rounded-lg shadow-lg">
+             <div class="text-center mb-4">
+                <button id="download-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-800 disabled:bg-gray-500 disabled:cursor-not-allowed disabled:transform-none">
+                    Download
+                </button>
+            </div>
+            <div id="progress-container" class="w-full bg-gray-700 rounded-full h-6 hidden">
+                <div id="progress-bar" class="h-6 rounded-full text-center text-white text-sm leading-6 transition-all duration-500" style="width: 0%">
+                    0%
+                </div>
+            </div>
+            <p id="status-text" class="text-center mt-2 h-5"></p>
+        </div>
+    </div>
+
+    <script type="module">
+        // --- PRESET ASSETS ---
+        const PRESET_ASSETS = {
+            mods: [
+                { name: 'Sodium', id: 'AANobbMI' },
+                { name: 'Lithium', id: 'gvQqBUqZ' },
+                { name: 'Iris Shaders', id: 'YL57jVPE' },
+                { name: 'Indium', id: 'OrJe30Gb' },
+                { name: 'Fabric API', id: 'P7dR8mSH' },
+                { name: 'Mod Menu', id: 'mOgUt4GM' },
+            ],
+            shaders: [
+                { name: 'Complementary Shaders - Reimagined', id: 'bC5h4b5M' },
+                { name: 'BSL Shaders', id: '6kMLsm5H' },
+            ],
+            resourcepacks: [
+                { name: 'Faithful 32x', id: 'r4GILswZ' },
+                { name: 'Bare Bones', id: 'XpXG6a6p' },
+            ]
+        };
+
+        // --- UI ELEMENTS ---
+        const gameVersionInput = document.getElementById('game-version');
+        const loaderSelect = document.getElementById('loader');
+        const downloadBtn = document.getElementById('download-btn');
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const statusText = document.getElementById('status-text');
+
+        // --- CORE LOGIC ---
+        const progressManager = {
+            reset: () => {
+                progressContainer.classList.add('hidden');
+                progressBar.style.width = '0%';
+                progressBar.textContent = '0%';
+                progressBar.classList.remove('bg-yellow-500', 'bg-green-600');
+                progressBar.classList.add('bg-blue-600');
+                statusText.textContent = '';
+                statusText.classList.remove('text-yellow-400', 'text-green-400');
+                statusText.classList.add('text-gray-400');
+            },
+            show: () => progressContainer.classList.remove('hidden'),
+            update: (value, text) => {
+                const percentage = Math.round(value);
+                progressBar.style.width = `${percentage}%`;
+                progressBar.textContent = `${percentage}%`;
+                if (text) statusText.textContent = text;
+            },
+            finish: (failures) => {
+                if (failures.length > 0) {
+                    progressBar.classList.remove('bg-blue-600');
+                    progressBar.classList.add('bg-yellow-500');
+                    statusText.textContent = `Finished with ${failures.length} error(s). See console for details.`;
+                    statusText.classList.add('text-yellow-400');
+                } else {
+                    progressBar.classList.remove('bg-blue-600');
+                    progressBar.classList.add('bg-green-600');
+                    statusText.textContent = `Successfully prepared all files for download!`;
+                    statusText.classList.add('text-green-400');
+                }
+            }
+        };
+
+        class ModrinthAPI {
+            constructor() {
+                this.BASE_URL = "https://api.modrinth.com/v2";
+                this.USER_AGENT = "mc-mod-downloader-web/3.4 (github.com/google/gemini-canvas)";
+            }
+            async _makeRequest(endpoint, params = {}) {
+                const url = new URL(`${this.BASE_URL}${endpoint}`);
+                Object.keys(params).forEach(key => url.searchParams.append(key, params[key]));
+                try {
+                    const response = await fetch(url, { headers: { 'User-Agent': this.USER_AGENT } });
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (e) {
+                    console.error(`API request failed for ${endpoint}: ${e.message}`);
+                    return null;
+                }
+            }
+            async searchProject(query, projectType) {
+                const params = { query, limit: 5, index: 'relevance', facets: JSON.stringify([[`project_type:${projectType}`]]) };
+                const data = await this._makeRequest('/search', params);
+                return data?.hits ?? [];
+            }
+            async getLatestCompatibleVersion(projectId, gameVersion, loader, projectType) {
+                const params = { game_versions: JSON.stringify([gameVersion]) };
+                if (projectType === 'mod') {
+                    params.loaders = JSON.stringify([loader]);
+                }
+                let versions = await this._makeRequest(`/project/${projectId}/version`, params);
+                if (versions && versions.length > 0) return versions[0];
+                if (projectType === 'shader' || projectType === 'resourcepack') {
+                    console.warn(`No version of '${projectId}' found for MC ${gameVersion}. Fetching latest version as a fallback.`);
+                    const allVersions = await this._makeRequest(`/project/${projectId}/version`, {});
+                    return allVersions?.[0] ?? null;
+                }
+                return null;
+            }
+        }
+
+        class App {
+            constructor() {
+                this.api = new ModrinthAPI();
+                this.failures = [];
+                this.currentMode = 'create';
+                this.uploadedFile = null;
+                this.initialize();
+            }
+
+            initialize() {
+                this.setupModeSwitcher();
+                this.setupFileUpload();
+                this.createAccordions();
+                downloadBtn.addEventListener('click', () => this.run());
+            }
+
+            setupModeSwitcher() {
+                const modeSelector = document.getElementById('mode-selector');
+                const createUI = document.getElementById('create-mode-ui');
+                const updateUI = document.getElementById('update-mode-ui');
+
+                modeSelector.addEventListener('click', (e) => {
+                    const button = e.target.closest('.mode-btn');
+                    if (!button) return;
+
+                    this.currentMode = button.dataset.mode;
+
+                    document.querySelectorAll('.mode-btn').forEach(btn => {
+                        btn.classList.remove('bg-blue-600', 'text-white');
+                        btn.classList.add('bg-gray-700', 'text-gray-300');
+                    });
+                    button.classList.add('bg-blue-600', 'text-white');
+                    button.classList.remove('bg-gray-700', 'text-gray-300');
+
+                    createUI.classList.toggle('hidden', this.currentMode !== 'create');
+                    updateUI.classList.toggle('hidden', this.currentMode !== 'update');
+                    downloadBtn.textContent = this.currentMode === 'create' ? 'Download Selected' : 'Update & Download';
+                });
+            }
+
+            setupFileUpload() {
+                const dropArea = document.getElementById('file-drop-area');
+                const fileInput = document.getElementById('file-upload');
+                const browseBtn = document.getElementById('browse-btn');
+
+                browseBtn.addEventListener('click', () => fileInput.click());
+                dropArea.addEventListener('click', (e) => {
+                    if (e.target === dropArea) fileInput.click();
+                });
+
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    dropArea.addEventListener(eventName, (e) => { e.preventDefault(); e.stopPropagation(); }, false);
+                });
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    dropArea.addEventListener(eventName, () => dropArea.classList.add('dragover'), false);
+                });
+                ['dragleave', 'drop'].forEach(eventName => {
+                    dropArea.addEventListener(eventName, () => dropArea.classList.remove('dragover'), false);
+                });
+
+                dropArea.addEventListener('drop', (e) => {
+                    if (e.dataTransfer.files.length > 0) this.handleFile(e.dataTransfer.files[0]);
+                }, false);
+
+                fileInput.addEventListener('change', (e) => {
+                    if (e.target.files.length > 0) this.handleFile(e.target.files[0]);
+                });
+
+                this.handleFile = async (file) => {
+                    if (!file || !file.name.endsWith('.zip')) {
+                        this.uploadedFile = null;
+                        alert('Please upload a .zip file.');
+                        return;
+                    }
+                    this.uploadedFile = file;
+
+                    const parsedAssets = await this.parseZipFile(file);
+                    this.showReviewScreen(parsedAssets);
+                };
+            }
+
+            async showReviewScreen(assets) {
+                document.getElementById('file-drop-container').classList.add('hidden');
+                const reviewContainer = document.getElementById('update-review-container');
+                const reviewList = document.getElementById('review-list');
+                reviewList.innerHTML = '<p class="text-center">Searching for projects...</p>';
+                reviewContainer.classList.remove('hidden');
+
+                const searchPromises = assets.map(asset => this.api.searchProject(asset.name, asset.type));
+                const searchResults = await Promise.all(searchPromises);
+
+                reviewList.innerHTML = ''; // Clear loading message
+
+                assets.forEach((asset, index) => {
+                    const results = searchResults[index];
+                    const div = document.createElement('div');
+                    div.className = 'grid grid-cols-2 gap-4 items-center bg-gray-700 p-2 rounded';
+
+                    const originalNameLabel = document.createElement('label');
+                    originalNameLabel.textContent = asset.original;
+                    originalNameLabel.className = 'text-sm text-gray-400 truncate';
+                    originalNameLabel.title = asset.original;
+
+                    const selectContainer = document.createElement('div');
+                    selectContainer.className = 'flex items-center gap-2';
+
+                    const select = document.createElement('select');
+                    select.dataset.type = asset.type;
+                    select.className = 'w-full bg-gray-600 border border-gray-500 rounded-md px-2 py-1 text-sm';
+                    this.populateSelect(select, results);
+
+                    const researchBtn = document.createElement('button');
+                    researchBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-search" viewBox="0 0 16 16"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/></svg>`;
+                    researchBtn.className = 'p-1.5 bg-blue-600 hover:bg-blue-700 rounded';
+                    researchBtn.onclick = () => this.showResearchUI(select, asset);
+
+                    selectContainer.appendChild(select);
+                    selectContainer.appendChild(researchBtn);
+                    div.appendChild(originalNameLabel);
+                    div.appendChild(selectContainer);
+                    reviewList.appendChild(div);
+                });
+            }
+
+            populateSelect(select, results) {
+                select.innerHTML = '';
+                if (results.length > 0) {
+                    results.forEach(hit => {
+                        const option = document.createElement('option');
+                        option.value = hit.project_id;
+                        option.textContent = hit.title;
+                        select.appendChild(option);
+                    });
+                } else {
+                    const option = document.createElement('option');
+                    option.value = "not-found";
+                    option.textContent = "No project found";
+                    select.appendChild(option);
+                    select.disabled = true;
+                }
+            }
+
+            showResearchUI(selectElement, asset) {
+                const container = selectElement.parentElement;
+                container.innerHTML = ''; // Clear current content
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = asset.name;
+                input.className = 'w-full bg-gray-500 border border-gray-400 rounded-md px-2 py-1 text-sm';
+
+                const goBtn = document.createElement('button');
+                goBtn.textContent = 'Go';
+                goBtn.className = 'px-3 py-1 bg-green-600 hover:bg-green-700 rounded';
+
+                goBtn.onclick = async () => {
+                    const newQuery = input.value;
+                    if (!newQuery) return;
+
+                    goBtn.textContent = '...';
+                    goBtn.disabled = true;
+
+                    const newResults = await this.api.searchProject(newQuery, asset.type);
+
+                    // Restore original UI
+                    container.innerHTML = '';
+                    this.populateSelect(selectElement, newResults);
+                    container.appendChild(selectElement);
+
+                    const researchBtn = document.createElement('button');
+                    researchBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-search" viewBox="0 0 16 16"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/></svg>`;
+                    researchBtn.className = 'p-1.5 bg-blue-600 hover:bg-blue-700 rounded';
+                    researchBtn.onclick = () => this.showResearchUI(selectElement, asset);
+                    container.appendChild(researchBtn);
+                };
+
+                container.appendChild(input);
+                container.appendChild(goBtn);
+            }
+
+            createAccordions() {
+                const container = document.getElementById('create-mode-ui');
+                Object.entries(PRESET_ASSETS).forEach(([type, assets]) => {
+                    const typeSingular = type.slice(0, -1);
+                    const title = type.charAt(0).toUpperCase() + type.slice(1);
+                    const details = document.createElement('details');
+                    details.className = 'bg-gray-800 rounded-lg shadow-lg overflow-hidden';
+                    details.innerHTML = `
+                        <summary class="flex justify-between items-center p-4 font-semibold text-xl">
+                            <span>${title}</span>
+                            <span class="arrow transition-transform transform">&#9654;</span>
+                        </summary>
+                        <div class="p-4 border-t border-gray-700">
+                            <div class="space-y-3 max-h-60 overflow-y-auto pr-2" id="${type}-list"></div>
+                            <div class="mt-4 pt-4 border-t border-gray-600">
+                                <label class="block text-sm font-medium text-gray-300 mb-1">Add Others (one per line)</label>
+                                <textarea id="other-${type}" class="w-full bg-gray-700 border border-gray-600 rounded-md px-3 py-2" rows="3"></textarea>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(details);
+                    const listContainer = details.querySelector(`#${type}-list`);
+                    assets.forEach(asset => {
+                        listContainer.appendChild(this.createCheckbox(asset.name, typeSingular, `preset-${asset.id}`));
+                    });
+                });
+            }
+
+            createCheckbox(name, type, id) {
+                const div = document.createElement('div');
+                div.className = 'flex items-center';
+                const input = document.createElement('input');
+                input.type = 'checkbox';
+                input.id = `check-${id}`;
+                input.dataset.name = name;
+                input.dataset.type = type;
+                input.className = 'custom-checkbox h-4 w-4 rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-blue-500';
+                const label = document.createElement('label');
+                label.htmlFor = `check-${id}`;
+                label.textContent = name;
+                label.className = 'ml-2 text-sm text-gray-300';
+                div.appendChild(input);
+                div.appendChild(label);
+                return div;
+            }
+
+            async run() {
+                this.failures = [];
+                progressManager.reset();
+                progressManager.show();
+                downloadBtn.disabled = true;
+                downloadBtn.textContent = 'Working...';
+
+                const gameVersion = gameVersionInput.value.trim();
+                const loader = loaderSelect.value;
+                if (!gameVersion) {
+                    statusText.textContent = "Error: Minecraft version cannot be empty.";
+                    this.resetButton();
+                    return;
+                }
+
+                const selectedAssets = this.getSelectedAssets();
+                if (selectedAssets.length === 0) {
+                    let msg = "No assets selected. Nothing to do.";
+                    if(this.currentMode === 'update' && !this.uploadedFile) msg = "Please upload a modpack .zip file first.";
+                    statusText.textContent = msg;
+                    this.resetButton();
+                    return;
+                }
+
+                const totalTasks = selectedAssets.length;
+                let completedTasks = 0;
+
+                statusText.textContent = `Finding versions for ${selectedAssets.length} assets...`;
+                const versionPromises = selectedAssets.map(async (asset) => {
+                    const version = await this.api.getLatestCompatibleVersion(asset.projectId, gameVersion, loader, asset.type);
+                    completedTasks++;
+                    progressManager.update((completedTasks / totalTasks) * 100, `Finding versions...`);
+                    if (!version) {
+                        this.failures.push({ name: asset.projectId, reason: 'No compatible version found' });
+                        return null;
+                    }
+                    const fileToDownload = version.files.find(f => f.primary) || version.files[0];
+                    if (!fileToDownload) {
+                        this.failures.push({ name: asset.projectId, reason: 'No downloadable file found for version' });
+                        return null;
+                    };
+                    return { ...asset, url: fileToDownload.url, filename: fileToDownload.filename };
+                });
+
+                const foundAssets = (await Promise.all(versionPromises)).filter(Boolean);
+
+                if (foundAssets.length === 0) {
+                    progressManager.finish(this.failures);
+                    this.logFailures();
+                    this.resetButton();
+                    return;
+                }
+
+                const totalDownloadTasks = foundAssets.length;
+                let completedDownloadTasks = 0;
+
+                const downloadPromises = foundAssets.map(async (asset) => {
+                    try {
+                        const response = await fetch(asset.url);
+                        if (!response.ok) throw new Error(`Fetch failed: ${response.status}`);
+                        const blob = await response.blob();
+                        completedDownloadTasks++;
+                        progressManager.update((completedDownloadTasks / totalDownloadTasks) * 100, `Downloading... (${asset.filename})`);
+                        return { ...asset, blob };
+                    } catch (e) {
+                        this.failures.push({ name: asset.projectId, reason: `Download failed: ${e.message}` });
+                        completedDownloadTasks++;
+                        progressManager.update((completedDownloadTasks / totalDownloadTasks) * 100);
+                        return null;
+                    }
+                });
+
+                const downloadedFiles = (await Promise.all(downloadPromises)).filter(Boolean);
+
+                if (downloadedFiles.length > 0) {
+                    statusText.textContent = "Zipping files...";
+                    await this.createZipAndDownload(downloadedFiles);
+                }
+
+                progressManager.finish(this.failures);
+                this.logFailures();
+                this.resetButton();
+            }
+
+            logFailures() {
+                if (this.failures.length > 0) {
+                    console.warn("--- DOWNLOAD REPORT ---");
+                    this.failures.forEach(fail => {
+                        console.warn(`[FAILED] Project ID ${fail.name}: ${fail.reason}`);
+                    });
+                    console.warn("-----------------------");
+                }
+            }
+
+            getSelectedAssets() {
+                if (this.currentMode === 'create') {
+                    alert("Create mode needs to be updated to support the new project selection flow.");
+                    return [];
+                } else if (this.currentMode === 'update') {
+                     const assets = [];
+                     document.querySelectorAll('#review-list select').forEach(select => {
+                         if (select.value && select.value !== 'not-found') {
+                             assets.push({
+                                 projectId: select.value,
+                                 type: select.dataset.type
+                             });
+                         }
+                     });
+                     return assets;
+                }
+                return [];
+            }
+
+            async parseZipFile(file) {
+                const zip = await JSZip.loadAsync(file);
+                const parsedAssets = [];
+                for (const relativePath in zip.files) {
+                    const fileEntry = zip.files[relativePath];
+                    if (!fileEntry.dir && (fileEntry.name.endsWith('.jar') || fileEntry.name.endsWith('.zip'))) {
+                        const original = fileEntry.name.split('/').pop();
+                        const name = this.parseAssetName(original);
+                        let type = 'mod';
+                        if (relativePath.toLowerCase().includes('shader')) type = 'shader';
+                        if (relativePath.toLowerCase().includes('resource')) type = 'resourcepack';
+                        if (name) {
+                            parsedAssets.push({ name, type, original });
+                        }
+                    }
+                }
+                return Array.from(new Map(parsedAssets.map(item => [item.name, item])).values());
+            }
+
+            parseAssetName(filename) {
+                const lowerCaseFilename = filename.toLowerCase();
+                const knownNames = {
+                    'fabric-api': 'Fabric API',
+                    'yacl': 'Yet Another Config Lib',
+                    'yet_another_config_lib': 'Yet Another Config Lib',
+                    'c2me': 'c2me',
+                    'shulkerboxtooltip': 'ShulkerBoxTooltip'
+                };
+
+                for (const key in knownNames) {
+                    if (lowerCaseFilename.includes(key)) {
+                        return knownNames[key];
+                    }
+                }
+
+                let name = lowerCaseFilename.replace(/\.jar$|\.zip$/i, '');
+                const parts = name.split(/[-_+.]/);
+                const nameParts = [];
+
+                for (const part of parts) {
+                    if (/^(mc|v)?\d/.test(part) || ['fabric', 'forge', 'quilt', 'neoforge', 'alpha', 'beta', 'rc'].includes(part)) {
+                        break;
+                    }
+                    nameParts.push(part);
+                }
+
+                return nameParts.join(' ').trim() || lowerCaseFilename;
+            }
+
+            async createZipAndDownload(files) {
+                const zip = new JSZip();
+                const outputDirName = this.currentMode === 'update' ? `${this.uploadedFile.name.replace('.zip','')}-updated` : "minecraft-assets";
+                files.forEach(file => {
+                    const folderName = `${file.type}s`;
+                    zip.folder(outputDirName).folder(folderName).file(file.filename, file.blob);
+                });
+                const zipBlob = await zip.generateAsync({type:"blob", compression: "DEFLATE"});
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(zipBlob);
+                link.download = `${outputDirName}.zip`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(link.href);
+            }
+
+            resetButton() {
+                downloadBtn.disabled = false;
+                downloadBtn.textContent = this.currentMode === 'create' ? 'Download Selected' : 'Update & Download';
+                if (this.currentMode === 'update') {
+                    document.getElementById('file-drop-container').classList.remove('hidden');
+                    document.getElementById('update-review-container').classList.add('hidden');
+                    document.getElementById('review-list').innerHTML = '';
+                    this.uploadedFile = null;
+                }
+            }
+        }
+
+        // Start the application
+        new App();
+
+    </script>
+</body>
+</html>

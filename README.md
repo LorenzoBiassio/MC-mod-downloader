@@ -2,7 +2,18 @@
 
 A CLI tool to download Minecraft mods from Modrinth based on a list of mod names, game version, and launcher.
 
-## Installation
+## Web Version (Frontend)
+
+This repository also includes a frontend-only web version of the tool. It allows you to download mods, shaders, and resource packs through a graphical interface in your browser.
+
+### Usage
+
+1.  Navigate to the `frontend` directory.
+2.  Open the `index.html` file in your web browser.
+
+## CLI Version
+
+### Installation
 
 1. Clone this repository
 2. Install dependencies:
